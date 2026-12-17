@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amul | Daily Dairy Production Calculator</title>
+
+    <!-- ===== Bootstrap ===== -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.9/css/bootstrap.min.css"
+        integrity="sha512-ZuV2yPmu5OcwTgfUHURSM2QYEMPA9UIPpMr/U9gJEdRB+1VcCJaUc/GJrO9WwZVNR3JB7mgzkRtRwor+BcaPAA=="
+        crossorigin="anonymous" referrerpolicy="no-referrer">
+
+    <!-- ===== Custom Styles ===== -->
+</head>
+
+<body>
+    <section class="py-5 bg-light">
+        <div class="container">
+            <div class="row justify-content-center">
+                <div class="col-8">
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h1 class="card-title">Dairy Production Calculator</h1>
+                            <button id="exitBtn" class="btn btn-danger btn-sm" style="display: none;">Exit / Switch User</button>
+                        </div>
+                        <div class="card-body">
+                            <!-- Login & Register -->
+                            <div id="authSection" class="my-3">
+                                <div class="row g-4">
+                                    <!-- New User -->
+                                    <div class="col-md-6 border-end">
+                                        <h5>New User Registration</h5>
+                                        <form id="registerForm">
+                                            <input type="text" id="newUserName" class="form-control mb-2" placeholder="Enter Your Name" required>
+                                            <button type="submit" class="btn btn-success w-100">Generate User ID</button>
+                                        </form>
+                                    </div>
+                                    <!-- Existing User -->
+                                    <div class="col-md-6">
+                                        <h5>Existing User Sign In</h5>
+                                        <form id="loginForm">
+                                            <input type="text" id="loginUserId" class="form-control mb-2" placeholder="User ID (e.g. SKD-101)" required>
+                                            <input type="text" id="loginUserName" class="form-control mb-2" placeholder="Enter Your Name" required>
+                                            <button type="submit" class="btn btn-primary w-100">Sign In</button>
+                                        </form>
+                                    </div>
+                                </div>
+                                <p id="authMsg" class="mt-3 fw-bold text-danger"></p>
+                            </div>
+
+                            <div id="calculatorSection" style="display: none;">
+                                <div class="alert alert-info">
+                                    Welcome, <strong id="showUserName"></strong> | ID: <strong id="showUserId"></strong>
+                                </div>
+                                <div>
+                                    Saved Milk Balance: <strong id="showMilkBalance">0</strong> <strong>L</strong>
+                                </div>
+                            
+                                <form id="milkForm" class="my-4">
+                                    <div class="d-flex align-items-end gap-3">
+                                        <div class="w-100">
+                                            <label class="form-label" for="">Milk <span
+                                                    class="text-muted">(ltr)</span></label>
+                                            <input type="text" placeholder="min: 0.5ltr"
+                                                class="form-control form-control-lg" name="milk">
+                                        </div>
+                                        <div>
+                                            <button class="btn btn-primary text-nowrap btn-lg" type="submit">Add
+                                                Milk</button>
+                                        </div>
+                                    </div>
+                                </form>
+
+                                <div class="mt-5" id="productionPart" style="display: none;">
+                                    <h3>Production</h3>
+                                    <form id="productionForm">
+                                        <div class="row gy-3">
+                                            <div class="col-6">
+                                                <input type="text" placeholder="Buttermilk(L)" class="form-control"
+                                                    name="buttermilk">
+                                            </div>
+                                            <div class="col-6">
+                                                <input type="text" placeholder="Malai(Kg)" class="form-control"
+                                                    name="malai">
+                                            </div>
+                                            <div class="col-6">
+                                                <input type="text" placeholder="Butter(Kg)" class="form-control"
+                                                    name="butter">
+                                            </div>
+                                            <div class="col-6">
+                                                <input type="text" placeholder="Ghee(Kg)" class="form-control" name="ghee">
+                                            </div>
+                                            <div class="col-6">
+                                                <input type="text" placeholder="Cheese(Kg)" class="form-control"
+                                                    name="cheese">
+                                            </div>
+                                            <div class="col-6">
+                                                <input type="text" placeholder="Paneer(Kg)" class="form-control"
+                                                    name="paneer">
+                                            </div>
+                                        </div>
+                                        <button class="mt-3 btn btn-primary text-nowrap" type="submit">Calc
+                                            Production</button>
+                                    </form>
+                                </div>
+                            </div>
+
+                        </div>
+                    
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        const userDB = {};
+        let userCounter = 101;
+        let currentUser = null;
+
+        // Display calculator screen and load current user's saved milk balance
+        function openCalculator() {
+            document.getElementById("showUserName").innerText = currentUser.name;
+            document.getElementById("showUserId").innerText = currentUser.id;
+            document.getElementById("showMilkBalance").innerText = currentUser.milkBalance;
+            document.getElementById("authSection").style.display = "none";
+            document.getElementById("calculatorSection").style.display = "block";
+            document.getElementById("exitBtn").style.display = "inline-block";
+            document.getElementById("authMsg").innerText = "";
+
+            // Show production form immediately if the user already has saved milk balance
+            const productionPartEle = document.getElementById("productionPart");
+            productionPartEle.style.display = currentUser.milkBalance > 0 ? "block" : "none";
+
+            // Clear previous result message when switching users
+            const oldResult = document.getElementById("resultMsg");
+            if (oldResult) oldResult.remove();
+        }
+
+        // 1. New User Registration
+        function handleRegister(e) {
+            e.preventDefault();
+            const name = document.getElementById("newUserName").value.trim();
+            if (!name) return;
+
+            const newId = "SKD-" + userCounter++;
+            userDB[newId] = {id: newId, name: name, milkBalance: 0};
+            currentUser = userDB[newId];
+
+            e.target.reset();
+            openCalculator();
+        }
+
+        // 2. Existing User Sign In
+        function handleLogin(e) {
+            e.preventDefault();
+            const id = document.getElementById("loginUserId").value.trim().toUpperCase();
+            const name = document.getElementById("loginUserName").value.trim();
+
+            const user = userDB[id];
+            if (user && user.name.toLowerCase() === name.toLowerCase()) {
+                currentUser = user;
+                e.target.reset();
+                openCalculator();
+            } else {
+                document.getElementById("authMsg").innerText = "Invalid User ID or Name!";
+            }
+        }
+
+        // 3. Exit & Switch User
+        function handleExit() {
+            currentUser = null;
+            document.getElementById("calculatorSection").style.display = "none";
+            document.getElementById("exitBtn").style.display = "none";
+            document.getElementById("authSection").style.display = "block";
+        }
+
+        let milkByUser = null;
+        let requiredMilk = 0;
+
+        function manageMilkFromUser(e, milkFormEle, productionPartEle) {
+            e.preventDefault();
+
+            const formData = new FormData(milkFormEle);
+            const data = Object.fromEntries(formData.entries());
+            const addedMilk = Number(data.milk);    
+
+            // Validate minimum 0.5L rule
+            if (isNaN(addedMilk) || addedMilk < 0.5) {
+                alert("Please enter at leatest 0.5 ltr of new milk.");
+                return;
+            }
+
+            // carry forward: add new milk to existing saved balance
+            currentUser.milkBalance = Number((currentUser.milkBalance + addedMilk).toFixed(2));
+            document.getElementById("showMilkBalance").innerText = currentUser.milkBalance;
+
+            milkFormEle.reset();
+            productionPartEle.style.display = "block";
+
+        }
+
+        function manageProduction(e, productionFormEle) {
+            e.preventDefault();
+            requiredMilk = 0;
+
+            const formData = new FormData(productionFormEle);
+            const data = Object.fromEntries(formData.entries());
+
+            const requiredMilkSchema = {
+                buttermilk: 0.5,
+                malai: 10,
+                butter: 20,
+                ghee: 25,
+                cheese: 12,
+                paneer: 8,
+            }
+
+            let resultEl = document.getElementById("resultMsg");
+            if (!resultEl) {
+                resultEl = document.createElement("p");
+                resultEl.id = "resultMsg";
+                resultEl.className = "mt-3 fw-bold";
+                productionFormEle.after(resultEl);
+            }
+
+            for (const item in data) {
+                const rowValue = data[item].trim(); 
+                if (rowValue === "") continue;
+
+                const quantity = Number(rowValue);
+                if (isNaN(quantity) || quantity < 0) {
+                    resultEl.innerText = `Invalid input for ${item}. Negative or non-numeric values are not allowed.`;
+                    resultEl.style.color = "red";
+                    return;
+                } 
+                requiredMilk += requiredMilkSchema[item] * quantity;
+            }
+            requiredMilk = Number(requiredMilk.toFixed(2));
+
+            if (requiredMilk === 0) {
+                resultEl.innerText = `Please enter a valid quantity for at leatest one product.`;
+                resultEl.style.color = "red";
+                return;
+            }
+
+            const availableMilk = currentUser.milkBalance;
+
+            if (availableMilk >= requiredMilk) {
+                currentUser.milkBalance = Number((availableMilk - requiredMilk).toFixed(2));
+                document.getElementById("showMilkBalance").innerText = currentUser.milkBalance;
+
+                resultEl.innerText = `Production Possible! (Used: ${requiredMilk} L | Remaining Balance: ${currentUser.milkBalance} L)`;
+                resultEl.style.color = "green";
+            } else {
+                const shortBy = Number((requiredMilk - availableMilk).toFixed(2));
+                resultEl.innerText = `Production Not Possible (Required: ${requiredMilk} L | Short by: ${shortBy} L)`;
+                resultEl.style.color = "red";
+            }
+            
+        }
+
+        window.addEventListener("load", function () {
+            const milkFormEle = document.getElementById("milkForm");
+            const productionFormEle = document.getElementById("productionForm");
+            const productionPartEle = document.getElementById("productionPart");
+
+            milkFormEle.addEventListener("submit", (e) => manageMilkFromUser(e, milkFormEle, productionPartEle));
+
+            productionFormEle.addEventListener("submit", (e) => manageProduction(e, productionFormEle));
+
+            document.getElementById("registerForm").addEventListener("submit", handleRegister);
+            document.getElementById("loginForm").addEventListener("submit", handleLogin);
+            document.getElementById("exitBtn").addEventListener("click", handleExit);
+
+        });
+    </script>
+</body>
+
+</html>
